@@ -1,4 +1,5 @@
 ﻿using SistemaBancarioSimples.Data;
+using SistemaBancarioSimples.Helpers;
 using SistemaBancarioSimples.Model;
 using System;
 using System.Threading.Tasks;
@@ -42,7 +43,7 @@ namespace SistemaBancarioSimples.Service
             var novoUsuario = new Usuario
             {
                 Username = username,
-                PasswordHash = password,
+                PasswordHash = SenhaHelper.GerarHash(password),
                 ContaBancariaId = novaConta.Id
             };
 
@@ -65,7 +66,21 @@ namespace SistemaBancarioSimples.Service
                 return null;
             }
 
-            if (usuario.PasswordHash != password)
+            // Contas criadas antes do hash têm a senha em texto puro no banco.
+            // Se a senha estiver certa, ela é trocada pelo hash neste login.
+            if (!SenhaHelper.EstaEmHash(usuario.PasswordHash))
+            {
+                if (usuario.PasswordHash != password)
+                {
+                    return null;
+                }
+
+                usuario.PasswordHash = SenhaHelper.GerarHash(password);
+                await _context.SaveChangesAsync();
+                return usuario;
+            }
+
+            if (!SenhaHelper.Conferir(password, usuario.PasswordHash))
             {
                 return null;
             }
